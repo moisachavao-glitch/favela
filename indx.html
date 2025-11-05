@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Favela (HTML / CSS / JS)</title>
+<style>
+  :root{
+    --sky-day: linear-gradient(#a6d8ff 0%, #5fb0ff 60%, #2b7bd6 100%);
+    --sky-night: linear-gradient(#071028 0%, #021320 60%, #06111a 100%);
+    --house-1: #d9644a;
+    --house-2: #e0b03a;
+    --house-3: #6fb27f;
+    --house-4: #c28ad6;
+    --roof: #4a4a4a;
+    --window-day: #fff8e7;
+    --window-night: #ffd86b;
+    --shadow: rgba(0,0,0,0.28);
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial}
+  body{
+    background: var(--sky-day);
+    transition: background 700ms ease;
+    overflow:hidden;
+    color:#222;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:18px;
+  }
+
+  .canvas {
+    width:min(1100px,95vw);
+    height:min(700px,92vh);
+    background: transparent;
+    border-radius:12px;
+    position:relative;
+    overflow:hidden;
+    box-shadow: 0 18px 60px rgba(0,0,0,0.45);
+  }
+
+  /* skyline e morros */
+  .hill {
+    position:absolute;
+    bottom:0;
+    left:0;
+    right:0;
+    height:38%;
+    background: radial-gradient(1200px 300px at 20% 60%, rgba(0,0,0,0.08) 0%, transparent 30%),
+                linear-gradient(180deg, #2a6a30 0%, #194a25 100%);
+    transform-origin: bottom;
+    pointer-events:none;
+  }
+
+  /* camada de prédios (favela) */
+  .favela {
+    position:absolute;
+    bottom:8%;
+    left:6%;
+    width:88%;
+    height:62%;
+    pointer-events:auto;
+  }
+
+  /* container para agrupar fileiras de casas */
+  .row {
+    position:absolute;
+    left:0;
+    right:0;
+    display:flex;
+    gap:6px;
+    align-items:flex-end;
+    justify-content:flex-start;
+    transform-origin:left bottom;
+  }
+
+  /* várias fileiras em alturas diferentes */
+  .row.r1{ bottom:6%; height:28%; transform: scale(0.92) translateY(0); z-index:4;}
+  .row.r2{ bottom:22%; height:26%; transform: scale(0.98) translateY(-6%); z-index:5;}
+  .row.r3{ bottom:36%; height:24%; transform: scale(1) translateY(-12%); z-index:6;}
+  .row.r4{ bottom:50%; height:22%; transform: scale(1.02) translateY(-18%); z-index:7;}
+
+  /* casa base */
+  .house {
+    width: calc(8% + 40px);
+    min-width:68px;
+    height:80%;
+    background:var(--house-1);
+    border:2px solid rgba(0,0,0,0.12);
+    border-bottom:6px solid rgba(0,0,0,0.06);
+    position:relative;
+    box-shadow: 0 6px 18px var(--shadow);
+    transform-origin: bottom center;
+    overflow:visible;
+    transition: transform 350ms ease;
+  }
+
+  /* variações de largura */
+  .house.wide { width: calc(11% + 56px); }
+  .house.narrow { width: calc(6% + 20px); }
+
+  /* telhado */
+  .house .roof {
+    position:absolute;
+    top:-18px;
+    left:0;
+    right:0;
+    height:22px;
+    background: linear-gradient(90deg, rgba(0,0,0,0.18), rgba(0,0,0,0.03));
+    clip-path: polygon(0 100%, 10% 0, 90% 0, 100% 100%);
+    border-radius:8px 8px 0 0;
+    background-color:var(--roof);
+  }
+
+  /* porta e janelas */
+  .door {
+    position:absolute;
+    bottom:8%;
+    left:10%;
+    width:28%;
+    height:36%;
+    background: #6b4a33;
+    border-radius:4px;
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.25);
+  }
+  .window {
+    position:absolute;
+    width:22%;
+    height:20%;
+    right:8%;
+    bottom:56%;
+    background: var(--window-day);
+    border:3px solid rgba(0,0,0,0.06);
+    border-radius:3px;
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.12);
+    transition: background 400ms ease, box-shadow 300ms;
+  }
+  .window.alt { left:12%; right:auto; bottom:40%; height:18%; }
+
+  /* detalhes de favela: antena, varal, caixa d'água, grafite */
+  .antenna {
+    position:absolute;
+    top:-40px;
+    left:60%;
+    width:6px;
+    height:46px;
+    background:linear-gradient(#444,#222);
+    border-radius:3px;
+  }
+  .antenna:before{
+    content:"";
+    position:absolute;
+    right:-8px;
+    top:6px;
+    width:12px;height:6px;border-radius:2px;
+    background:#999;
+  }
+
+  .clothesline {
+    position:absolute;
+    top:6%;
+    left:8%;
+    width:72%;
+    height:10px;
+    display:flex;
+    gap:6px;
+    align-items:center;
+    transform-origin:left;
+  }
+  .clothesline .cloth{
+    width:22%;
+    height:12px;
+    border-radius:3px;
+    transform-origin:center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+  }
+
+  .water-tank {
+    position:absolute;
+    top:-30px;
+    left:8%;
+    width:36px;height:18px;border-radius:4px;
+    background:#2e2e2e;
+    box-shadow: inset 0 2px 8px rgba(255,255,255,0.03);
+  }
+
+  .graffiti {
+    position:absolute;
+    left:48%;
+    top:18%;
+    font-size:12px;
+    font-weight:800;
+    transform:translate(-50%,-50%) rotate(-8deg);
+    color:rgba(255,255,255,0.85);
+    text-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    mix-blend-mode:overlay;
+  }
+
+  /* satélite simples */
+  .sat {
+    position:absolute;
+    top:-18px;
+    right:-6px;
+    width:22px;height:12px;
+    background:linear-gradient(90deg,#eee,#ccc);
+    transform:rotate(30deg);
+    border-radius:2px;
+  }
+
+  /* escadaria / viela */
+  .alley {
+    position:absolute;
+    left:26%;
+    bottom:6%;
+    width:12%;
+    height:36%;
+    background:
+      linear-gradient(180deg, rgba(0,0,0,0.06) 0%, transparent 40%),
+      repeating-linear-gradient(180deg, rgba(255,255,255,0.03) 0 12px, rgba(0,0,0,0.02) 12px 24px);
+    transform:skewX(-10deg);
+    box-shadow: inset -10px 0 40px rgba(0,0,0,0.15);
+    border-radius:6px;
+    z-index:8;
+  }
+
+  /* luzes nas janelas (modo noite) */
+  .window-night {
+    background: var(--window-night) !important;
+    box-shadow: 0 0 18px rgba(255,180,70,0.28);
+  }
+
+  /* efeitos de profundidade e hover */
+  .house:hover { transform: translateY(-6px) scale(1.02); z-index:30; }
+
+  /* chão e rua */
+  .street {
+    position:absolute;
+    bottom:0;
+    left:0;
+    right:0;
+    height:12%;
+    background: linear-gradient(180deg,#333,#1f1f1f);
+    box-shadow: inset 0 8px 30px rgba(0,0,0,0.4);
+    z-index:2;
+  }
+
+  /* postes e luzes */
+  .post {
+    position:absolute;
+    bottom:12%;
+    width:8px;height:120px;
+    background:linear-gradient(#2b2b2b,#111);
+    left:18%;
+    border-radius:6px;
+  }
+  .lamp {
+    position:absolute;
+    top:-12px;left:-28px;
+    width:44px;height:22px;border-radius:8px;
+    background:rgba(255,255,255,0.06);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+    transition: background 300ms ease, box-shadow 300ms;
+  }
+  .lamp.on {
+    background: radial-gradient(circle at 40% 30%, rgba(255,255,200,0.95) 0%, rgba(255,200,80,0.9) 30%, rgba(255,150,40,0.06) 100%);
+    box-shadow: 0 20px 60px rgba(255,150,40,0.12);
+  }
+
+  /* pessoas / figuras simples */
+  .person {
+    position:absolute;
+    bottom:14%;
+    width:18px;height:36px;
+    background:linear-gradient(#6b392b,#3a1f19);
+    left:10%;
+    border-radius:6px;
+    transform-origin:bottom;
+  }
+  .person:before{
+    content:"";
+    position:absolute;
+    top:-12px;left:3px;width:12px;height:12px;border-radius:50%;
+    background:#ffdca8;
+  }
+
+  /* controls UI */
+  .ui {
+    position:absolute;
+    top:10px; right:12px;
+    display:flex; gap:8px;
+    z-index:60;
+    align-items:center;
+    background: rgba(0,0,0,0.12);
+    padding:8px;border-radius:10px;
+    backdrop-filter: blur(6px);
+  }
+  .ui button{
+    background:transparent;border:1px solid rgba(255,255,255,0.08);
+    color:#fff;padding:8px 10px;border-radius:8px; cursor:pointer; font-weight:700;
+  }
+  .ui label{color:#fff;font-size:13px;display:flex;gap:8px;align-items:center}
+
+  /* legenda discreta */
+  .credit {
+    position:absolute;
+    left:12px; top:12px;
+    color:rgba(255,255,255,0.85);
+    font-size:13px; font-weight:600;
+    text-shadow:0 6px 18px rgba(0,0,0,0.45);
+    z-index:60;
+  }
+
+  /* Responsividade */
+  @media (max-width:720px){
+    .canvas{height:80vh}
+    .house{width:calc(12% + 8px)}
+    .ui{top:8px;right:8px}
+    .credit{left:8px;top:8px}
+  }
+</style>
+</head>
+<body>
+  <div class="canvas" id="canvas" role="application" aria-label="Cena estilizada de favela">
+    <div class="credit">Favela — HTML / CSS / JS</div>
+
+    <div class="ui" aria-hidden="false">
+      <label>
+        <input type="checkbox" id="toggleNight" /> Noite
+      </label>
+      <button id="lightsBtn">Luzes</button>
+      <button id="randomizeBtn">Aleatorizar</button>
+      <button id="soundBtn">Som: Desligado</button>
+    </div>
+
+    <div class="favela" id="favela">
+      <!-- quatro fileiras de casas (r4 no topo -> r1 perto da rua) -->
+      <div class="row r4" id="row4"></div>
+      <div class="row r3" id="row3"></div>
+      <div class="row r2" id="row2"></div>
+      <div class="row r1" id="row1"></div>
+
+      <!-- viela e rua -->
+      <div class="alley" aria-hidden="true"></div>
+      <div class="street" aria-hidden="true">
+        <div class="post" style="left:14%"><div class="lamp" id="lamp1"></div></div>
+        <div class="post" style="left:46%"><div class="lamp" id="lamp2"></div></div>
+        <div class="post" style="left:78%"><div class="lamp" id="lamp3"></div></div>
+
+        <div class="person" style="left:10%"></div>
+        <div class="person" style="left:36%; height:30px; bottom:13%"></div>
+      </div>
+
+    </div>
+
+    <div class="hill" aria-hidden="true"></div>
+  </div>
+
+<script>
+/*
+  Script para montar a favela dinamicamente e controlar interações:
+  - alternar dia/noite
+  - ligar/desligar luzes (janelas e postes)
+  - aleatorizar cores/variações das casas
+  - som ambiente opcional (ativado pelo usuário)
+*/
+
+(function(){
+  const rows = [
+    document.getElementById('row1'),
+    document.getElementById('row2'),
+    document.getElementById('row3'),
+    document.getElementById('row4'),
+  ];
+  const houseColors = ['var(--house-1)','var(--house-2)','var(--house-3)','var(--house-4)'];
+  const canvas = document.getElementById('canvas');
+  const toggleNight = document.getElementById('toggleNight');
+  const lightsBtn = document.getElementById('lightsBtn');
+  const randomizeBtn = document.getElementById('randomizeBtn');
+  const soundBtn = document.getElementById('soundBtn');
+  const lamp1 = document.getElementById('lamp1');
+  const lamp2 = document.getElementById('lamp2');
+  const lamp3 = document.getElementById('lamp3');
+
+  let night = false;
+  let lightsOn = false;
+  let audio = null;
+  let audioPlaying = false;
+
+  // função para criar casas em cada row com variações
+  function buildRow(rowEl, count){
+    rowEl.innerHTML = '';
+    for(let i=0;i<count;i++){
+      const house = document.createElement('div');
+      house.className = 'house';
+
+      // aleatoriza larguras
+      const rand = Math.random();
+      if(rand < 0.18) house.classList.add('narrow');
+      else if(rand > 0.82) house.classList.add('wide');
+
+      // cor aleatória
+      const color = houseColors[Math.floor(Math.random()*houseColors.length)];
+      house.style.background = color;
+
+      // roof
+      const roof = document.createElement('div'); roof.className = 'roof';
+      house.appendChild(roof);
+
+      // optional water tank or antenna randomly
+      if(Math.random() < 0.4){
+        const tank = document.createElement('div'); tank.className = 'water-tank';
+        house.appendChild(tank);
+      }
+      if(Math.random() < 0.45){
+        const ant = document.createElement('div'); ant.className = 'antenna';
+        house.appendChild(ant);
+      }
+      // clothesline occasionally
+      if(Math.random() < 0.5){
+        const cl = document.createElement('div'); cl.className = 'clothesline';
+        // multiple clothes
+        const pieces = Math.floor(Math.random()*3)+1;
+        for(let p=0;p<pieces;p++){
+          const c = document.createElement('div');
+          c.className = 'cloth';
+          // random color
+          c.style.background = randomColor();
+          c.style.transform = `rotate(${(Math.random()*14)-7}deg)`;
+          cl.appendChild(c);
+        }
+        house.appendChild(cl);
+      }
+
+      // window(s)
+      const win1 = document.createElement('div'); win1.className = 'window';
+      if(Math.random() < 0.45) win1.classList.add('alt');
+      house.appendChild(win1);
+
+      // door
+      const door = document.createElement('div'); door.className = 'door';
+      house.appendChild(door);
+
+      // graffiti sometimes
+      if(Math.random() < 0.18){
+        const g = document.createElement('div'); g.className = 'graffiti';
+        g.textContent = randomGraffiti();
+        house.appendChild(g);
+      }
+
+      // satellite dish
+      if(Math.random() < 0.22){
+        const s = document.createElement('div'); s.className = 'sat';
+        house.appendChild(s);
+      }
+
+      // add tiny hover sparkle (decor)
+      house.addEventListener('mouseenter', ()=> {
+        house.style.filter = 'brightness(1.06) saturate(1.04)';
+      });
+      house.addEventListener('mouseleave', ()=> {
+        house.style.filter = '';
+      });
+
+      rowEl.appendChild(house);
+    }
+  }
+
+  // cria toda favela com quantidades diferentes por fileira
+  function buildFavela(){
+    // counts relative to row width — choose some counts
+    buildRow(rows[0], 9); // r1 (próxima à rua)
+    buildRow(rows[1], 8);
+    buildRow(rows[2], 7);
+    buildRow(rows[3], 6); // topo
+    // posicionamento horizontal levemente aleatório para naturalidade
+    rows.forEach((r, idx) => {
+      const shift = Math.floor(Math.random()*6) - 3; // -3 .. 2 %
+      r.style.paddingLeft = `${4 + shift}%`;
+    });
+  }
+
+  // util: cor aleatória para roupas
+  function randomColor(){
+    const palette = ['#ff7a7a','#ffd56b','#8fe08a','#7ac7ff','#b78cff','#ffd1ea','#fff89a'];
+    return palette[Math.floor(Math.random()*palette.length)];
+  }
+
+  // util: algumas palavras para grafite
+  function randomGraffiti(){
+    const tags = ['LOVE','VIVA','ARTE','RAIZ','FORÇA','LUTA','SONHE','GROOVY'];
+    return tags[Math.floor(Math.random()*tags.length)];
+  }
+
+  // alterna dia/noite
+  function setNight(isNight){
+    night = isNight;
+    if(night){
+      document.body.style.background = getComputedStyle(document.documentElement).getPropertyValue('--sky-night') || 'linear-gradient(#071028, #021320)';
+      // tornar janelas mais escuras/iluminadas quando lightsOn
+      if(lightsOn) turnWindows(true);
+      // diminuir saturação geral
+      canvas.style.filter = 'brightness(0.86) saturate(0.9)';
+    } else {
+      document.body.style.background = getComputedStyle(document.documentElement).getPropertyValue('--sky-day') || 'linear-gradient(#a6d8ff,#2b7bd6)';
+      turnWindows(false);
+      canvas.style.filter = '';
+    }
+  }
+
+  // liga/desliga luzes internas (janelas) e postes
+  function turnLights(on){
+    lightsOn = on;
+    const windows = canvas.querySelectorAll('.window');
+    windows.forEach(w => {
+      if(on && night) w.classList.add('window-night');
+      else w.classList.remove('window-night');
+    });
+    // postes
+    [lamp1, lamp2, lamp3].forEach(l => {
+      if(on && night) l.classList.add('on');
+      else l.classList.remove('on');
+    });
+  }
+
+  // helper to immediately set windows depending on state (used when toggling day/night)
+  function turnWindows(on){
+    const windows = canvas.querySelectorAll('.window');
+    windows.forEach(w => {
+      if(on) w.classList.add('window-night'); else w.classList.remove('window-night');
+    });
+  }
+
+  // aleatoriza posições e cores
+  function randomize(){
+    // recolor houses & randomly add/remove items
+    const houses = canvas.querySelectorAll('.house');
+    houses.forEach(h => {
+      h.style.background = houseColors[Math.floor(Math.random()*houseColors.length)];
+      // maybe toggle antenna
+      if(Math.random() < 0.4){
+        if(!h.querySelector('.antenna')) {
+          const a = document.createElement('div'); a.className='antenna'; h.appendChild(a);
+        }
+      } else {
+        const a = h.querySelector('.antenna'); if(a) a.remove();
+      }
+      // maybe toggle water tank
+      if(Math.random() < 0.38){
+        if(!h.querySelector('.water-tank')){
+          const t = document.createElement('div'); t.className='water-tank'; h.appendChild(t);
+        }
+      } else {
+        const t = h.querySelector('.water-tank'); if(t) t.remove();
+      }
+      // change clothes colors
+      const cls = h.querySelectorAll('.cloth');
+      cls.forEach(c => c.style.background = randomColor());
+      // randomly add graffiti
+      if(Math.random() < 0.12 && !h.querySelector('.graffiti')) {
+        const g = document.createElement('div'); g.className='graffiti'; g.textContent=randomGraffiti(); h.appendChild(g);
+      } else if(Math.random() < 0.18 && h.querySelector('.graffiti')) {
+        const g = h.querySelector('.graffiti'); g.remove();
+      }
+    });
+  }
+
+  // som ambiente (chuá / rádio de bairro) - incorporado como base64 curta (pequeno beep loop) ou gerado com oscillator
+  // Para evitar inclusão de arquivos, criamos som sintetizado com WebAudio (simples ambiente).
+  function initAudio(){
+    if(!window.AudioContext && !window.webkitAudioContext) return null;
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const master = ctx.createGain(); master.gain.value = 0.03; master.connect(ctx.destination);
+
+    // cria ruído suave (como murmúrio de fundo)
+    const bufferSize = 2 * ctx.sampleRate;
+    const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const output = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      output[i] = (Math.random()*2 - 1) * 0.7;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuffer;
+    noise.loop = true;
+    const noiseFilter = ctx.createBiquadFilter();
+    noiseFilter.type = 'lowpass'; noiseFilter.frequency.value = 900;
+    noise.connect(noiseFilter); noiseFilter.connect(master);
+    // subtle oscillator to simulate distant radio/melody
+    const osc = ctx.createOscillator();
+    osc.type = 'sine'; osc.frequency.value = 220;
+    const oscGain = ctx.createGain(); oscGain.gain.value = 0.0;
+    osc.connect(oscGain); oscGain.connect(master);
+    osc.start();
+    noise.start();
+
+    return {
+      ctx, noise, osc, oscGain, master,
+      start: function(){ if(ctx.state==='suspended') ctx.resume(); oscGain.gain.linearRampToValueAtTime(0.006, ctx.currentTime + 0.8); master.gain.linearRampToValueAtTime(0.05, ctx.currentTime + 0.8); },
+      stop: function(){ oscGain.gain.linearRampToValueAtTime(0.0, ctx.currentTime + 0.8); master.gain.linearRampToValueAtTime(0.0, ctx.currentTime + 0.8); },
+      dispose: function(){ try{ noise.stop(); osc.stop(); ctx.close(); } catch(e){} }
+    };
+  }
+
+  // event handlers
+  toggleNight.addEventListener('change', (e) => {
+    setNight(e.target.checked);
+    // if night toggled off, auto turn off lights
+    if(!e.target.checked){
+      turnLights(false);
+    }
+  });
+
+  lightsBtn.addEventListener('click', ()=> {
+    // toggle lights
+    turnLights(!lightsOn);
+  });
+
+  randomizeBtn.addEventListener('click', ()=> {
+    randomize();
+  });
+
+  soundBtn.addEventListener('click', ()=> {
+    if(!audio){
+      audio = initAudio();
+      if(!audio){
+        alert('Áudio não suportado neste navegador.');
+        return;
+      }
+    }
+    if(!audioPlaying){
+      audio.start();
+      audioPlaying = true;
+      soundBtn.textContent = 'Som: Ligado';
+    } else {
+      audio.stop();
+      audioPlaying = false;
+      soundBtn.textContent = 'Som: Desligado';
+    }
+  });
+
+  // inicialização
+  buildFavela();
+  setNight(false); // comece de dia
+  turnLights(false);
+
+  // pequeno brilho noturno automático nas janelas (se lightsOn + night)
+  function animateWindows() {
+    const windows = canvas.querySelectorAll('.window');
+    windows.forEach((w,i) => {
+      if(w.classList.contains('window-night')){
+        const delay = (i % 5) * 200;
+        w.style.transition = 'box-shadow 700ms ease';
+        w.style.boxShadow = `0 0 ${6 + (Math.sin(Date.now()/800 + i)/2)*8}px rgba(255,200,100,0.22)`;
+      } else {
+        w.style.boxShadow = '';
+      }
+    });
+    requestAnimationFrame(animateWindows);
+  }
+  animateWindows();
+
+  // acessibilidade: clique em uma casa mostra informações (simples tooltip)
+  canvas.addEventListener('click', (e) => {
+    const house = e.target.closest('.house');
+    if(!house) return;
+    // destaque rápido
+    house.style.transform = 'translateY(-8px) scale(1.04)';
+    setTimeout(()=> house.style.transform = '', 320);
+  });
+
+  // rebuild on resize for better layout sometimes
+  window.addEventListener('resize', ()=> {
+    // opcional: recompute or randomize small shifts
+    rows.forEach((r, idx) => {
+      const shift = Math.floor(Math.random()*6) - 3;
+      r.style.paddingLeft = `${4 + shift}%`;
+    });
+  });
+
+})();
+</script>
+</body>
+</html>
